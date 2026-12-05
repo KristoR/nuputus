@@ -151,6 +151,11 @@ export function attachBrush(opts: BrushOptions): void {
     drag = null;
     opts.onCommit();
   };
+  // iPad Safari ignores the viewport's user-scalable=no, and fast repeated
+  // taps on the board would double-tap-zoom the page (with no easy way
+  // back, since pinching on the board is also blocked). Cancelling the
+  // touch itself stops that; pointer events above still arrive.
+  grid.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   grid.addEventListener('pointerup', end);
   grid.addEventListener('pointercancel', end);
   grid.addEventListener('contextmenu', (e) => e.preventDefault());

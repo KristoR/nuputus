@@ -1,5 +1,5 @@
 import { EMPTY, FILLED, UNKNOWN, getCol, getRow, runsOf, sameClue, type Grid, type NonogramPuzzle } from './core';
-import { solveLine } from './solve';
+import { findProbe, solveLine } from './solve';
 
 export interface NonogramDeduction {
   title: string;
@@ -110,5 +110,23 @@ export function getNonogramHint(puzzle: NonogramPuzzle, state: Grid): NonogramDe
       best = { rank: r, size, deduction: { title, explanation, assignments } };
     }
   }
-  return best?.deduction ?? null;
+  return best?.deduction ?? findProbeHint(puzzle, state);
+}
+
+/**
+ * When no single row or column gives anything away (expert pictures),
+ * test one cell by assumption: if assuming a value and following the line
+ * logic breaks some row or column, the cell must have the other value.
+ */
+function findProbeHint(puzzle: NonogramPuzzle, state: Grid): NonogramDeduction | null {
+  const probe = findProbe(puzzle.rowClues, puzzle.colClues, state);
+  if (!probe) return null;
+  const { r, c, value, assumed, badLine } = probe;
+  const lineLabel = badLine.kind === 'row' ? `rida ${badLine.index + 1}` : `veerg ${badLine.index + 1}`;
+  const clue = clueText(badLine.kind === 'row' ? puzzle.rowClues[badLine.index] : puzzle.colClues[badLine.index]);
+  return {
+    title: 'Oletus viib vastuoluni',
+    explanation: `Ükski rida ega veerg üksi enam midagi ei paljasta, seega tuleb proovida. Oletame, et ruut (rida ${r + 1}, veerg ${c + 1}) on ${assumed === FILLED ? 'must' : 'tühi'}. Kui sealt edasi ridade ja veergude kaupa järeldada, ei mahu lõpuks ${lineLabel} (vihje ${clue}) plokid enam ära. Seega peab see ruut olema ${value === FILLED ? 'must' : 'tühi'}.`,
+    assignments: [{ r, c, value }],
+  };
 }

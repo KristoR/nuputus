@@ -91,7 +91,7 @@ export function lineSolve(
   rowClues: number[][],
   colClues: number[][],
   start?: Grid,
-): { grid: Grid; complete: boolean; contradiction: boolean; passes: number } {
+): { grid: Grid; complete: boolean; contradiction: boolean; passes: number; badLine?: { kind: 'row' | 'col'; index: number } } {
   const rows = rowClues.length;
   const cols = colClues.length;
   const grid = start ? start.map((row) => row.slice()) : emptyGrid(rows, cols);
@@ -106,7 +106,7 @@ export function lineSolve(
       if (!rowDirty[r]) continue;
       rowDirty[r] = false;
       const next = solveLine(rowClues[r], getRow(grid, r));
-      if (!next) return { grid, complete: false, contradiction: true, passes };
+      if (!next) return { grid, complete: false, contradiction: true, passes, badLine: { kind: 'row', index: r } };
       for (let c = 0; c < cols; c++) {
         if (next[c] !== grid[r][c]) {
           grid[r][c] = next[c];
@@ -119,7 +119,7 @@ export function lineSolve(
       if (!colDirty[c]) continue;
       colDirty[c] = false;
       const next = solveLine(colClues[c], getCol(grid, c));
-      if (!next) return { grid, complete: false, contradiction: true, passes };
+      if (!next) return { grid, complete: false, contradiction: true, passes, badLine: { kind: 'col', index: c } };
       for (let r = 0; r < rows; r++) {
         if (next[r] !== grid[r][c]) {
           grid[r][c] = next[r];
@@ -131,4 +131,86 @@ export function lineSolve(
   }
   const complete = grid.every((row) => row.every((v) => v !== UNKNOWN));
   return { grid, complete, contradiction: false, passes };
+}
+
+/**
+ * One probing step: for some undecided cell, assume each value in turn and
+ * run line logic; if one assumption breaks a line, the cell must take the
+ * other value. Returns the first such cell (most constrained lines first),
+ * or null if no single assumption leads to a contradiction.
+ */
+export function findProbe(
+  rowClues: number[][],
+  colClues: number[][],
+  grid: Grid,
+): { r: number; c: number; value: number; assumed: number; badLine: { kind: 'row' | 'col'; index: number } } | null {
+  const rows = rowClues.length;
+  const cols = colClues.length;
+  const cells: [number, number, number][] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (grid[r][c] !== UNKNOWN) continue;
+      let open = 0;
+      for (let i = 0; i < cols; i++) if (grid[r][i] === UNKNOWN) open++;
+      for (let i = 0; i < rows; i++) if (grid[i][c] === UNKNOWN) open++;
+      cells.push([r, c, open]);
+    }
+  }
+  cells.sort((a, b) => a[2] - b[2]);
+  for (const [r, c] of cells) {
+    for (const assumed of [FILLED, EMPTY]) {
+      const trial = grid.map((row) => row.slice());
+      trial[r][c] = assumed;
+      const res = lineSolve(rowClues, colClues, trial);
+      if (res.contradiction && res.badLine) {
+        return { r, c, value: assumed === FILLED ? EMPTY : FILLED, assumed, badLine: res.badLine };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Line logic plus single-cell probing, repeated until solved or stuck.
+ * `probes` counts how many times line logic alone ran dry, which is what
+ * makes a puzzle "expert" level.
+ */
+export function probeSolve(rowClues: number[][], colClues: number[][]): { complete: boolean; probes: number } {
+  let res = lineSolve(rowClues, colClues);
+  let probes = 0;
+  while (!res.complete && !res.contradiction) {
+    const p = findProbe(rowClues, colClues, res.grid);
+    if (!p) return { complete: false, probes };
+    probes++;
+    const next = res.grid.map((row) => row.slice());
+    next[p.r][p.c] = p.value;
+    res = lineSolve(rowClues, colClues, next);
+  }
+  return { complete: res.complete, probes };
+}
+
+/** Full search (line logic + branching) for up to `limit` solutions. Used to check pictures for uniqueness. */
+export function findSolutions(rowClues: number[][], colClues: number[][], limit = 2): Grid[] {
+  const found: Grid[] = [];
+  function search(start?: Grid) {
+    if (found.length >= limit) return;
+    const res = lineSolve(rowClues, colClues, start);
+    if (res.contradiction) return;
+    if (res.complete) {
+      found.push(res.grid);
+      return;
+    }
+    for (let r = 0; r < res.grid.length; r++) {
+      const c = res.grid[r].indexOf(UNKNOWN);
+      if (c === -1) continue;
+      for (const v of [FILLED, EMPTY]) {
+        const next = res.grid.map((row) => row.slice());
+        next[r][c] = v;
+        search(next);
+      }
+      return;
+    }
+  }
+  search();
+  return found;
 }
