@@ -1,10 +1,10 @@
 import { el, clear } from '../../lib/dom';
-import type { Difficulty } from '../../lib/types';
+import type { Level } from '../../lib/types';
 import { difficultyLabel, renderDifficultyPicker, renderHintPanel, renderMessage, toolbarButton } from '../../lib/ui-helpers';
 import { clearGame, loadGame, saveGame } from '../../lib/persist';
 import { attachBrush, renderToolToggle } from '../../lib/paint';
 import { EMPTY, FILLED, UNKNOWN, emptyGrid, getCol, getRow, runsOf, sameClue, type Grid, type NonogramPuzzle } from './core';
-import { generateNonogram } from './generate';
+import { NONOGRAM_LEVELS, generateNonogram } from './generate';
 import { getNonogramHint, type NonogramDeduction } from './hints';
 
 const GAME_ID = 'nonogram';
@@ -32,12 +32,13 @@ export function mountNonogram(container: HTMLElement, setTitle: (t: string) => v
         gameTitle: 'Jaapani mõistatus',
         emoji: '🖼️',
         rulesHtml: RULES_HTML,
+        levels: NONOGRAM_LEVELS,
         onStart: (d) => startGame(d),
       }),
     );
   }
 
-  function startGame(difficulty: Difficulty, resume?: { puzzle: NonogramPuzzle; state: Grid }) {
+  function startGame(difficulty: Level, resume?: { puzzle: NonogramPuzzle; state: Grid }) {
     const puzzle = resume?.puzzle ?? generateNonogram(difficulty);
     const { rows, cols, rowClues, colClues, solution } = puzzle;
     const state: Grid = resume?.state ?? emptyGrid(rows, cols);
@@ -61,7 +62,7 @@ export function mountNonogram(container: HTMLElement, setTitle: (t: string) => v
       clear(statusLine);
       const total = solution.flat().filter((v) => v === FILLED).length;
       const placed = state.flat().filter((v) => v === FILLED).length;
-      statusLine.append(el('span', {}, [`${difficultyLabel(difficulty)} · ${rows}×${cols} · ${placed}/${total} musta`]));
+      statusLine.append(el('span', {}, [`${difficultyLabel(difficulty)} · ${cols}×${rows} · ${placed}/${total} musta`]));
     }
 
     function persist() {
@@ -179,7 +180,11 @@ export function mountNonogram(container: HTMLElement, setTitle: (t: string) => v
 
     function renderMessages() {
       clear(messageHost);
-      if (solved) messageHost.append(renderMessage('success', 'Lahendatud! Pilt on valmis.'));
+      if (solved) {
+        messageHost.append(
+          renderMessage('success', puzzle.name ? `Lahendatud! Pildil on: ${puzzle.name}.` : 'Lahendatud! Pilt on valmis.'),
+        );
+      }
       else if (errorCells.size > 0) messageHost.append(renderMessage('error', 'Mõni märgitud ruut ei klapi lahendusega.'));
       else if (checkedOk) messageHost.append(renderMessage('info', 'Seni märgitud ruudud on õiged — jätka!'));
     }
@@ -269,7 +274,7 @@ export function mountNonogram(container: HTMLElement, setTitle: (t: string) => v
     renderMessages();
   }
 
-  const saved = loadGame<NonogramPuzzle, Grid, Difficulty>(GAME_ID);
+  const saved = loadGame<NonogramPuzzle, Grid, Level>(GAME_ID);
   if (saved) startGame(saved.difficulty, { puzzle: saved.puzzle, state: saved.state });
   else showPicker();
 

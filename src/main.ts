@@ -73,5 +73,19 @@ function route() {
   }
 }
 
+// iPad Safari ignores user-scalable=no and zooms on a quick double tap
+// anywhere (e.g. tapping a button twice), with no easy way back. Cancel
+// the second tap of a quick pair so it can't become a zoom gesture.
+let lastTouchEnd = 0;
+document.addEventListener(
+  'touchend',
+  (e) => {
+    const now = Date.now();
+    if (now - lastTouchEnd < 350 && e.cancelable) e.preventDefault();
+    lastTouchEnd = now;
+  },
+  { passive: false },
+);
+
 window.addEventListener('hashchange', route);
 route();

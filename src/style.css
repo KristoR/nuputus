@@ -25,6 +25,7 @@
 }
 
 html, body {
+  touch-action: manipulation;
   margin: 0;
   padding: 0;
   min-height: 100%;
@@ -677,7 +678,8 @@ footer.app-footer {
 .nonogram-cell.hint-primary { box-shadow: inset 0 0 0 3px #c98a2b; }
 .nonogram-cell.error { box-shadow: inset 0 0 0 3px var(--bad); }
 .nonogram-cell.solved.dot::after { content: ''; }
-.nonogram-cell.solved { cursor: default; }
+.nonogram-cell.solved { cursor: default; border-color: var(--paper-card); transition: border-color 0.6s ease; }
+.nonogram-cell.solved.filled { border-color: var(--ink); }
 
 
 /* ---------- Slitherlink ---------- */

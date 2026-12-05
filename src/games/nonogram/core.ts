@@ -11,6 +11,8 @@ export interface NonogramPuzzle {
   colClues: number[][];
   /** FILLED or EMPTY per cell. */
   solution: Grid;
+  /** What the picture shows, revealed once solved (absent in old saved games). */
+  name?: string;
 }
 
 export function emptyGrid(rows: number, cols: number): Grid {
